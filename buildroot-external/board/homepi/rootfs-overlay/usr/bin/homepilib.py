@@ -45,6 +45,30 @@ def render_motd():
             % (OS_NAME, BRAND))
 
 
+def app_store_label(script, fallback):
+    '''Menu name from a `# pi-app-store-name:` comment, else the folder name.'''
+    try:
+        with open(script) as handle:
+            for line in handle:
+                if not line.startswith('#'):
+                    break
+                if line.startswith('# pi-app-store-name:'):
+                    label = line.split(':', 1)[1].strip()
+                    if label:
+                        return label
+    except OSError:
+        pass
+    return fallback
+
+
+def catalog_label(marker, repo_name):
+    '''Store row title from app-version.json `name`, else the GitHub repo name.'''
+    label = ''
+    if isinstance(marker, dict):
+        label = str(marker.get('name') or '').strip()
+    return label or repo_name
+
+
 def discover_apps(roots, config_path=None, which=None):
     '''Find runnable apps: dirs containing app-store.sh, plus config entries.
     Returns [(label, command), ...] sorted by label.'''
@@ -53,7 +77,8 @@ def discover_apps(roots, config_path=None, which=None):
     for base in roots:
         for script in sorted(glob.glob(os.path.join(base, '*', 'app-store.sh'))):
             name = os.path.basename(os.path.dirname(script))
-            found.setdefault(name, 'bash "%s" run' % script)
+            label = app_store_label(script, name)
+            found.setdefault(label, 'bash "%s" run' % script)
     if config_path and os.path.exists(config_path):
         try:
             with open(config_path) as f:

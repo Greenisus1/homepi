@@ -45,6 +45,22 @@ class TestDiscovery(unittest.TestCase):
         self.assertEqual(H.discover_apps([], '/nonexistent.json',
                                          which=lambda c: None), [])
 
+    def test_store_name_comment_is_the_menu_label(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, 'Grok-Workspace'))
+            script = os.path.join(d, 'Grok-Workspace/app-store.sh')
+            with open(script, 'w') as handle:
+                handle.write('#!/bin/sh\n# pi-app-store-name: OpenBot\ncd .\n')
+            apps = H.discover_apps([d], None, which=lambda c: None)
+            self.assertEqual(dict(apps)['OpenBot'], 'bash "%s" run' % script)
+            self.assertNotIn('Grok-Workspace', dict(apps))
+
+    def test_catalog_label_prefers_marker_name(self):
+        self.assertEqual(H.catalog_label({'version': '1.0.0', 'name': 'OpenBot'},
+                                         'Grok-Workspace'), 'OpenBot')
+        self.assertEqual(H.catalog_label({'version': '1.0.0'}, 'watchgoose'), 'watchgoose')
+        self.assertEqual(H.catalog_label({}, 'watchgoose'), 'watchgoose')
+
 
 if __name__ == '__main__':
     unittest.main()

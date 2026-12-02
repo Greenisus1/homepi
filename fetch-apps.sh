@@ -5,7 +5,7 @@ set -u
 cd -- "$(dirname -- "$0")"
 DEST=buildroot-external/board/homepi/rootfs-overlay/root/apps
 mkdir -p "$DEST"
-APPS="cardcoot furrowfinch stormpetrel wrenville swiftrail blockcraft fetchwing watchgoose bowerbird"
+APPS="cardcoot furrowfinch stormpetrel wrenville swiftrail blockcraft fetchwing watchgoose bowerbird Grok-Workspace"
 for app in $APPS; do
   if [ -d "$DEST/$app" ]; then echo "have $app"; continue; fi
   url="https://github.com/Greenisus1/$app/archive/refs/heads/main.tar.gz"

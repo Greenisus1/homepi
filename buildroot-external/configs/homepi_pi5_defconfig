@@ -44,6 +44,10 @@ BR2_PACKAGE_KMOD_TOOLS=y
 # Home Pi needs python3 + curses for the launcher and the App Store apps.
 BR2_PACKAGE_PYTHON3=y
 BR2_PACKAGE_PYTHON_CURSES=y
+# OpenBot's installer downloads the engine over HTTPS. ssl is off unless selected.
+BR2_PACKAGE_PYTHON3_SSL=y
+BR2_PACKAGE_CA_CERTIFICATES=y
+BR2_PACKAGE_CURL=y
 # SSH access from his Mac on first boot.
 BR2_PACKAGE_DROPBEAR=y
 # Boot splash: framebuffer image viewer for the WinnieGaming logo screen.
