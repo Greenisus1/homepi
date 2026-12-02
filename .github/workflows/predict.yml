@@ -13,8 +13,13 @@ jobs:
           bash -n buildroot-external/board/homepi/post-build.sh
       - name: Verify BusyBox ash missing-command hook
         run: |
-          curl -fsSLO https://busybox.net/downloads/busybox-1.37.0.tar.bz2
-          tar xf busybox-1.37.0.tar.bz2
+          tarball=busybox-1.37.0.tar.bz2
+          # busybox.net is often unreachable from GitHub-hosted runners.
+          if ! curl -fsSL --retry 2 --connect-timeout 15 --max-time 60 -o "$tarball" "https://busybox.net/downloads/$tarball"; then
+            curl -fsSL --retry 3 --connect-timeout 15 --max-time 120 -o "$tarball" "https://sources.buildroot.net/busybox/$tarball"
+          fi
+          echo "3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4  $tarball" | sha256sum -c
+          tar xf "$tarball"
           patch -d busybox-1.37.0 -p1 < buildroot-external/board/homepi/patches/busybox/0001-ash-pass-argv-to-command-not-found-hook.patch
           make -C busybox-1.37.0 defconfig
           sed -i 's/CONFIG_TC=y/# CONFIG_TC is not set/' busybox-1.37.0/.config
