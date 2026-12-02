@@ -7,6 +7,8 @@ Demo/tests: HOMEPI_STORE_DEMO=<catalog.json> with local src dirs, no network,
 apps root overridden by HOMEPI_APPS_ROOT."""
 import curses, json, os, subprocess, sys, urllib.request
 
+import homepilib
+
 VERSION = '1.0.1'
 ORG = 'Greenisus1'
 REPOS_URL = 'https://api.github.com/users/%s/repos?per_page=100' % ORG
@@ -31,6 +33,7 @@ def live_catalog():
         except Exception:
             continue                     # no app-version.json = not a store app
         apps.append({'name': name,
+                     'label': homepilib.catalog_label(marker, name),
                      'version': str(marker.get('version', '?')),
                      'description': repo.get('description') or ''})
     return sorted(apps, key=lambda a: a['name'])
@@ -82,7 +85,7 @@ def draw(scr, apps, pos, status):
     for i, app in enumerate(apps[:h - 6]):
         inst = installed_version(app['name'])
         tag = '[installed %s]' % inst if inst else '[not installed]'
-        line = '%-16s %-8s %-18s %s' % (app['name'], app.get('version', '?'),
+        line = '%-16s %-8s %-18s %s' % (app.get('label') or app['name'], app.get('version', '?'),
                                         tag, (app.get('description') or '')[:40])
         scr.addstr(4 + i, 2, line[:w - 4],
                    curses.A_REVERSE if i == pos else curses.A_NORMAL)
@@ -120,11 +123,11 @@ def store(scr):
                 status = 'Catalog failed: %s' % e
         elif k in (10, 13, curses.KEY_ENTER) and apps:
             app = apps[pos]
-            status = 'Installing %s...' % app['name']
+            status = 'Installing %s...' % (app.get('label') or app['name'])
             draw(scr, apps, pos, status)
             try:
                 install(app)
-                status = 'Installed %s %s.' % (app['name'], app.get('version', '?'))
+                status = 'Installed %s %s.' % (app.get('label') or app['name'], app.get('version', '?'))
             except Exception as e:
                 status = 'Install failed: %s' % e
 
@@ -136,7 +139,7 @@ def main():
     if '--list' in sys.argv:
         for a in get_catalog():
             inst = installed_version(a['name'])
-            print('%-16s %-8s %s' % (a['name'], a.get('version', '?'),
+            print('%-16s %-8s %s' % (a.get('label') or a['name'], a.get('version', '?'),
                                      'installed %s' % inst if inst else 'not installed'))
         return 0
     if not (sys.stdin.isatty() and sys.stdout.isatty()):

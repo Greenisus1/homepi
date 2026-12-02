@@ -79,6 +79,16 @@ Get `/dev/sdX` right; it erases the whole card. Use a SPARE microSD, never his w
 - `build.sh`, `fetch-apps.sh`, `make-splash.py` - the build pipeline and splash composer
 - `kernel/` - the raspberrypi/linux clone (build input, gitignored)
 
+## OpenBot
+
+The App Store entry OpenBot is the public repo `Greenisus1/Grok-Workspace` (`app-version.json` name `OpenBot`, and the same name in the launcher once this `homepilib` is installed). It runs OpenBot on a Pi 5.
+
+- A Home Pi with systemd, apt, and 6GB free on `/` uses OpenBot's own server installer.
+- This Buildroot image has neither systemd nor apt, and the root filesystem is 256MB. The installer then uses Docker's static aarch64 engine and the OpenBot container. That needs a filesystem with 6GB free: `bash app-store.sh install --data /mnt/usb`.
+- The image can download that over HTTPS because the defconfig selects Python's ssl module, CA certificates, and curl. An image built before that change can only install OpenBot if HTTPS from python3 already works.
+- `fetch-apps.sh` copies the installer into the image. It does not download the container. The first install from the menu or the store does that.
+- The arm64 build has no remote desktop. After `sudo openbot login`, add the Slack Orchestrator in the OpenBot app. Until that agent exists, Slack says no agent can answer.
+
 ## License
 
 MIT - Greenisus1 (for the Home Pi definition; each bundled part keeps its own license).
