@@ -9,4 +9,4 @@ if [ -f "$OSR" ]; then
 fi
 echo 'Home Pi post-build branding done.'
 # Repository overlay files may arrive without executable bits.
-chmod 0755 "$TARGET_DIR/usr/bin/predict"
+chmod 0755 "$TARGET_DIR/usr/bin/predict" "$TARGET_DIR/usr/bin/appstore" "$TARGET_DIR/usr/bin/listapps"

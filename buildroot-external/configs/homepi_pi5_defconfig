@@ -43,7 +43,10 @@ BR2_PACKAGE_KMOD_TOOLS=y
 
 # Home Pi needs python3 + curses for the launcher and the App Store apps.
 BR2_PACKAGE_PYTHON3=y
-BR2_PACKAGE_PYTHON_CURSES=y
+BR2_PACKAGE_PYTHON3_CURSES=y
+BR2_PACKAGE_PYTHON3_SSL=y
+BR2_PACKAGE_NCURSES_WCHAR=y
+BR2_PACKAGE_CA_CERTIFICATES=y
 # SSH access from his Mac on first boot.
 BR2_PACKAGE_DROPBEAR=y
 # Boot splash: framebuffer image viewer for the WinnieGaming logo screen.
@@ -66,3 +69,5 @@ BR2_PACKAGE_HOST_MTOOLS=y
 # Interactive ash command-not-found suggestions.
 BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_HOMEPI_PATH)/board/homepi/busybox-predict.fragment"
 BR2_PACKAGE_SUDO=y
+# Store apps use the published Pi Store Bash install/run protocol.
+BR2_PACKAGE_BASH=y
