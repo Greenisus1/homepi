@@ -29,12 +29,28 @@ says so. Env overrides HPREMOTE_STATE_DIR/HPREMOTE_VCSA/HPREMOTE_TTY/
 HPREMOTE_BACKEND/HPREMOTE_RUN_DIR/HPREMOTE_LOG exist for development
 and tests.
 """
-import fcntl, getpass, hashlib, hmac, json, os, secrets, signal, struct, subprocess, sys, time
+import fcntl, getpass, hashlib, hmac, json, os, secrets, shutil, signal, struct, subprocess, sys, time
 
-VERSION = '1.1.0'
-STATE_DIR = os.environ.get('HPREMOTE_STATE_DIR', '/etc/homepi')
+VERSION = '1.1.1'
+# Shared state lives in /var/lib/hpremote so the homepi login and root can
+# both pair and attach. /etc/homepi stays the fallback for older installs.
+SHARED_STATE_DIR = '/var/lib/hpremote'
+LEGACY_STATE = '/etc/homepi/remote.json'
+
+
+def _default_state_dir():
+    if os.environ.get('HPREMOTE_STATE_DIR'):
+        return os.environ['HPREMOTE_STATE_DIR']
+    if os.path.isdir(SHARED_STATE_DIR):
+        return SHARED_STATE_DIR
+    return '/etc/homepi'
+
+
+STATE_DIR = _default_state_dir()
 STATE = os.path.join(STATE_DIR, 'remote.json')
-LOG = os.environ.get('HPREMOTE_LOG', '/var/log/hpremote.log')
+LOG = os.environ.get('HPREMOTE_LOG') or (
+    os.path.join(SHARED_STATE_DIR, 'hpremote.log')
+    if STATE_DIR == SHARED_STATE_DIR else '/var/log/hpremote.log')
 RUN_DIR = os.environ.get('HPREMOTE_RUN_DIR', '/run/hpremote')
 PIN_MINUTES = 10
 MAX_TOKENS = 8
@@ -264,8 +280,40 @@ def save_state(st):
     tmp = STATE + '.tmp'
     with open(tmp, 'w') as f:
         json.dump(st, f, indent=1)
-    os.chmod(tmp, 0o600)
+    os.chmod(tmp, 0o660)
     os.replace(tmp, STATE)
+
+
+def adopt_shared_state():
+    """Point this process at the shared state directory when it exists."""
+    global STATE_DIR, STATE, LOG
+    if os.environ.get('HPREMOTE_STATE_DIR'):
+        return
+    if not os.path.isdir(SHARED_STATE_DIR):
+        return
+    STATE_DIR = SHARED_STATE_DIR
+    STATE = os.path.join(SHARED_STATE_DIR, 'remote.json')
+    if not os.environ.get('HPREMOTE_LOG'):
+        LOG = os.path.join(SHARED_STATE_DIR, 'hpremote.log')
+    if not os.path.exists(STATE) and os.path.exists(LEGACY_STATE):
+        try:
+            shutil.copy2(LEGACY_STATE, STATE)
+            os.chmod(STATE, 0o660)
+        except OSError:
+            pass
+
+
+def ensure_state_access():
+    """Remote settings live in a root-owned directory. Re-run as admin when
+    the current login cannot write them, unless a test override is set."""
+    if os.environ.get('HPREMOTE_STATE_DIR') or os.environ.get('HPREMOTE_NO_SUDO') == '1':
+        return
+    if os.geteuid() == 0:
+        return
+    target = SHARED_STATE_DIR if os.path.isdir(SHARED_STATE_DIR) else '/etc/homepi'
+    if os.access(target, os.W_OK):
+        return
+    os.execvp('sudo', ['sudo', '--', sys.executable, os.path.abspath(__file__)] + sys.argv[1:])
 
 
 def _hash(secret, salt):
@@ -511,6 +559,10 @@ def cmd_attach(token, watch=False):
     peer = os.environ.get('SSH_CONNECTION', 'local').split()[0]
     pid = os.getpid()
     os.makedirs(RUN_DIR, exist_ok=True)
+    try:
+        os.chmod(RUN_DIR, 0o1777)
+    except OSError:
+        pass
     with open(session_file(pid), 'w') as f:
         json.dump({'pid': pid, 'since': time.strftime('%Y-%m-%dT%H:%M:%S'),
                    'peer': peer, 'watch': bool(watch)}, f)
@@ -552,6 +604,8 @@ commands: on | pair | attach TOKEN [--watch] | status | off | kill
 
 
 def main(argv):
+    adopt_shared_state()
+    ensure_state_access()
     cmd = argv[1] if len(argv) > 1 else ''
     if cmd == 'on':
         return cmd_on()

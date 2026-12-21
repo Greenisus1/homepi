@@ -93,6 +93,15 @@ admin execution, `predict wrong COMMAND` to teach a correction, `predict reload`
 to reload, and `predict reset` to reset prediction settings only.
 See [Predict usage and security](docs/predict.md).
 
+### Console image, Connect, and service fixes
+
+Home Pi 1.1.10 boots to the text console, keeps the graphical desktop from
+starting, and installs Raspberry Pi Connect for remote shell access. Fan
+control starts through Python even if the script lost its execute bit.
+Remote-desktop settings live in `/var/lib/hpremote`, which the `homepi`
+login can update. The watchdog stays off by default. See
+[Connect on a console Home Pi](docs/connect-console.md).
+
 ### Experimental encrypted image and accounts
 
 The optional [encrypted-image workflow](docs/encryption.md) adds local first-boot

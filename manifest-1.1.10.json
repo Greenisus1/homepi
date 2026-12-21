@@ -1,0 +1,70 @@
+{
+ "files": [
+  {
+   "path": "usr/bin/fanctl.py",
+   "source": "buildroot-external/board/homepi/rootfs-overlay/usr/bin/fanctl.py",
+   "sha256": "e4c6b96a33edaace0cf2845b4bd3827e0ebfe29c8b9eb53d9885d234dada8e12",
+   "mode": 493
+  },
+  {
+   "path": "usr/bin/watchdogd.py",
+   "source": "buildroot-external/board/homepi/rootfs-overlay/usr/bin/watchdogd.py",
+   "sha256": "46e240de22e08001ce00fbcf30ceed5ab5060ee7c372ca60114100dbe0c51915",
+   "mode": 493
+  },
+  {
+   "path": "usr/bin/hpremote",
+   "source": "buildroot-external/board/homepi/rootfs-overlay/usr/bin/hpremote",
+   "sha256": "ff743b8b580f6991f862d09b1961b7b6347a2fb6e9dfe3012490e7fa735a4d79",
+   "mode": 493
+  },
+  {
+   "path": "usr/bin/homepi",
+   "source": "buildroot-external/board/homepi/rootfs-overlay/usr/bin/homepi",
+   "sha256": "9d508a4941d563ac5b8d4375c5a71d758eabb126a50114be1d78edfe74eefdb4",
+   "mode": 493
+  },
+  {
+   "path": "usr/bin/homepi-enable-services",
+   "source": "update-1.1.10/usr/bin/homepi-enable-services",
+   "sha256": "662acf4a158217c44fe2e057ce39db5e3cc2405fb1f42c443cc304b31a2e6ad2",
+   "mode": 493
+  },
+  {
+   "path": "usr/bin/homepi-connect-setup",
+   "source": "update-1.1.10/usr/bin/homepi-connect-setup",
+   "sha256": "b751da3ba390b2f8593104a29f85414f3394b28793903e8cbae0e1d63e5ba8aa",
+   "mode": 493
+  },
+  {
+   "path": "etc/systemd/system/homepi-fanctl.service",
+   "source": "update-1.1.10/etc/systemd/system/homepi-fanctl.service",
+   "sha256": "0c3d7fd60dcf687f7816229cec66bbc48406576491ddd9ec278b94bf8f0c208f",
+   "mode": 420
+  },
+  {
+   "path": "etc/systemd/system/homepi-watchdog.service",
+   "source": "update-1.1.10/etc/systemd/system/homepi-watchdog.service",
+   "sha256": "4d946edf1e8829a01411210a13c3fafaa663d56c4130bff20406b3a310a35e79",
+   "mode": 420
+  },
+  {
+   "path": "etc/systemd/system/homepi-connect-setup.service",
+   "source": "update-1.1.10/etc/systemd/system/homepi-connect-setup.service",
+   "sha256": "d54a839ff6e28a4f8a13d21c7d40394036ca8762fb72c8200bcb70d8381e61e7",
+   "mode": 420
+  },
+  {
+   "path": "etc/systemd/user/rpi-connect-wayvnc.service.d/10-homepi-console.conf",
+   "source": "update-1.1.10/etc/systemd/user/rpi-connect-wayvnc.service.d/10-homepi-console.conf",
+   "sha256": "e7d98beebae260c536e42fc2dc0b3b98c2be44a60090b40b889cd42df1e1f3de",
+   "mode": 420
+  },
+  {
+   "path": "etc/cron.d/homepi-services",
+   "source": "update-1.1.10/etc/cron.d/homepi-services",
+   "sha256": "edf8ab3707ce10d0c9849e39bdf28a9ab038a06843466cf5158466016e5cb3c5",
+   "mode": 420
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+[Unit]
+Description=Home Pi watchdog (reboot-before-freeze)
+After=multi-user.target
+ConditionPathExists=/dev/watchdog
+
+[Service]
+Type=simple
+# python3, so a missing execute bit cannot fail the unit with 203/EXEC.
+ExecStart=/usr/bin/python3 /usr/bin/watchdogd.py
+TimeoutStartSec=10
+Restart=on-failure
+RestartSec=5
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Install]
+WantedBy=multi-user.target
