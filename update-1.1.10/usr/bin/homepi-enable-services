@@ -1,0 +1,52 @@
+#!/bin/sh
+# Home Pi 1.1.10: console boot, helper services, and shared remote settings.
+# Installed by hpupdate; cron runs it at every boot. Idempotent. Run as root.
+
+systemctl daemon-reload 2>/dev/null || true
+systemctl reset-failed homepi-fanctl.service homepi-watchdog.service 2>/dev/null || true
+
+# Home Pi is a console system. Keep the graphical desktop from starting.
+systemctl set-default multi-user.target 2>/dev/null || true
+for unit in display-manager.service lightdm.service gdm.service gdm3.service sddm.service; do
+  systemctl disable --now "$unit" 2>/dev/null || true
+done
+systemctl mask display-manager.service 2>/dev/null || true
+
+# Watchdog stays off by default. A bad watchdog reboots the board.
+systemctl disable --now homepi-watchdog.service 2>/dev/null || true
+
+# Remove stale pre-1.1.4 enablement: those .wants entries were hard links,
+# and systemd only follows symlinks, so they never started anything.
+rm -f /etc/systemd/system/multi-user.target.wants/homepi-console.service \
+      /etc/systemd/system/multi-user.target.wants/homepi-fanctl.service
+
+# Login prompt on the main screen (tty1) after boot.
+systemctl enable --now getty@tty1.service 2>/dev/null || true
+
+# Fan control and SSH. python3 starts the fan script even if it is not executable.
+chmod 0755 /usr/bin/fanctl.py /usr/bin/watchdogd.py /usr/bin/hpremote 2>/dev/null || true
+systemctl enable --now homepi-fanctl.service ssh.service 2>/dev/null || true
+systemctl enable homepi-connect-setup.service 2>/dev/null || true
+
+# Shared remote-desktop state. The homepi login pairs over SSH; root uses the menu.
+if id homepi >/dev/null 2>&1; then
+  mkdir -p /var/lib/hpremote /run/hpremote
+  chown root:homepi /var/lib/hpremote
+  chmod 0770 /var/lib/hpremote
+  chmod 1777 /run/hpremote
+  if [ -f /etc/homepi/remote.json ] && [ ! -f /var/lib/hpremote/remote.json ]; then
+    cp /etc/homepi/remote.json /var/lib/hpremote/remote.json
+  fi
+  if [ -f /var/lib/hpremote/remote.json ]; then
+    chown root:homepi /var/lib/hpremote/remote.json
+    chmod 0660 /var/lib/hpremote/remote.json
+  fi
+  touch /var/lib/hpremote/hpremote.log
+  chown root:homepi /var/lib/hpremote/hpremote.log
+  chmod 0660 /var/lib/hpremote/hpremote.log
+  loginctl enable-linger homepi 2>/dev/null || true
+  chown -R homepi:homepi /home/homepi 2>/dev/null || true
+fi
+
+setupcon 2>/dev/null || true
+exit 0

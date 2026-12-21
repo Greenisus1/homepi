@@ -97,6 +97,23 @@ class StateTest(unittest.TestCase):
         self.assertEqual(hpremote.sessions(), [])
         self.assertFalse(hpremote.load_state()['enabled'])
 
+    def test_permission_error_asks_for_admin(self):
+        env = dict(os.environ)
+        env.pop('HPREMOTE_STATE_DIR', None)
+        env['HPREMOTE_NO_SUDO'] = '1'
+        # No shared directory and no write access is simulated by pointing
+        # the process at a directory it cannot create files in.
+        locked = tempfile.mkdtemp()
+        os.chmod(locked, 0o500)
+        env['HPREMOTE_STATE_DIR'] = locked
+        try:
+            r = subprocess.run(
+                [sys.executable, os.path.join(os.path.dirname(__file__), 'hpremote.py'), 'on'],
+                env=env, capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0)
+        finally:
+            os.chmod(locked, 0o700)
+
     def test_status_and_menu_smoke(self):
         self._on()
         out = io.StringIO()

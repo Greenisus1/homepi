@@ -1,0 +1,24 @@
+#!/bin/sh
+# Home Pi 1.1.10: make sure Raspberry Pi Connect is installed for console use.
+# Screen sharing stays off when no Wayland desktop is running. Run as root.
+
+if ! command -v rpi-connect >/dev/null 2>&1; then
+  if command -v apt-get >/dev/null 2>&1; then
+    apt-get update -qq || exit 0
+    DEBIAN_FRONTEND=noninteractive apt-get install -y rpi-connect || exit 0
+  fi
+fi
+
+if id homepi >/dev/null 2>&1; then
+  loginctl enable-linger homepi 2>/dev/null || true
+  uid=$(id -u homepi)
+  runtime="/run/user/$uid"
+  if [ -d "$runtime" ]; then
+    sudo -u homepi XDG_RUNTIME_DIR="$runtime" systemctl --user daemon-reload 2>/dev/null || true
+    sudo -u homepi XDG_RUNTIME_DIR="$runtime" systemctl --user stop rpi-connect-wayvnc.service 2>/dev/null || true
+    sudo -u homepi XDG_RUNTIME_DIR="$runtime" systemctl --user reset-failed rpi-connect.service rpi-connect-wayvnc.service 2>/dev/null || true
+  fi
+fi
+
+# Leave sign-in to the owner. Connect remote shell works without a desktop.
+exit 0

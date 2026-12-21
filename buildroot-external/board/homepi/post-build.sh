@@ -10,3 +10,9 @@ fi
 echo 'Home Pi post-build branding done.'
 # Repository overlay files may arrive without executable bits.
 chmod 0755 "$TARGET_DIR/usr/bin/predict"
+if [ -d "$TARGET_DIR/usr/bin" ]; then
+  find "$TARGET_DIR/usr/bin" -maxdepth 1 -type f -exec chmod 0755 {} +
+fi
+if [ -d "$TARGET_DIR/etc/init.d" ]; then
+  find "$TARGET_DIR/etc/init.d" -maxdepth 1 -type f -name 'S*' -exec chmod 0755 {} +
+fi
