@@ -8,6 +8,8 @@ import argparse
 import json
 import math
 import os
+import platform
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -18,6 +20,8 @@ HUB = os.environ.get('OFFLINE_MODELS_HUB', 'https://huggingface.co')
 USER_AGENT = 'offline-models/1.0'
 DEFAULT_DIR = os.path.expanduser('~/offline-models')
 PREFERRED_QUANTS = ('Q4_K_M', 'Q4_K_S', 'Q5_K_M', 'Q4_0', 'Q3_K_M', 'Q8_0')
+PARAM_RE = re.compile(r'(?<![A-Za-z0-9.])(\d+(?:\.\d+)?)\s*[Bb](?![A-Za-z])')
+OS_RESERVE = 1536 * 1024 * 1024
 
 
 def fetch_json(url):
@@ -65,8 +69,74 @@ def score_model(model):
     return math.log10(downloads + 1) * 2.0 + math.log10(likes + 1)
 
 
-def rank_models(models):
-    return sorted(models, key=score_model, reverse=True)
+def _meminfo_bytes(name):
+    try:
+        with open('/proc/meminfo') as fh:
+            for line in fh:
+                if line.startswith(name + ':'):
+                    return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
+
+
+def detect_hardware():
+    total = _meminfo_bytes('MemTotal') or 0
+    available = _meminfo_bytes('MemAvailable') or total
+    # Rank against installed memory, not a momentary free-memory dip.
+    budget = max(512 * 1024 * 1024, total - OS_RESERVE) if total else 0
+    return {
+        'ram_bytes': total,
+        'available_bytes': available,
+        'budget_bytes': budget,
+        'cpus': os.cpu_count() or 1,
+        'arch': platform.machine() or 'unknown',
+    }
+
+
+def model_params_b(model_id):
+    matches = [float(value) for value in PARAM_RE.findall(model_id or '')]
+    return max(matches) if matches else None
+
+
+def estimate_q4_bytes(params_b):
+    if not params_b:
+        return None
+    return int((params_b * 0.62 + 0.35) * 1024 ** 3)
+
+
+def fit_bytes(model):
+    if model.get('fit_bytes'):
+        return int(model['fit_bytes'])
+    return estimate_q4_bytes(model_params_b(model.get('id') or model.get('modelId')))
+
+
+def hardware_rank_key(model, hardware):
+    need = fit_bytes(model)
+    budget = hardware.get('budget_bytes') or 0
+    params = model_params_b(model.get('id') or model.get('modelId')) or 0
+    if need is None or budget <= 0:
+        return (0, 0, score_model(model))
+    if need <= budget:
+        # Fits: prefer the largest model that still leaves room to run.
+        return (2, params, score_model(model))
+    # Too big: keep the closest overflow ahead of much larger models.
+    return (1, -need, score_model(model))
+
+
+def rank_models(models, hardware=None):
+    hardware = hardware or detect_hardware()
+    return sorted(models, key=lambda model: hardware_rank_key(model, hardware), reverse=True)
+
+
+def fit_label(model, hardware):
+    need = fit_bytes(model)
+    budget = hardware.get('budget_bytes') or 0
+    if need is None:
+        return 'size unknown'
+    if budget and need <= budget:
+        return 'fits, about %s' % human_size(need)
+    return 'too big, about %s' % human_size(need)
 
 
 def human_size(num):
@@ -127,14 +197,26 @@ def download_file(model_id, filename, dest_dir, opener=None):
     return dest
 
 
-def print_models(models):
+def print_hardware(hardware):
+    print('This machine: %s RAM, %s usable for a model, %s free right now, %s cores, %s.' % (
+        human_size(hardware.get('ram_bytes') or 0),
+        human_size(hardware.get('budget_bytes') or 0),
+        human_size(hardware.get('available_bytes') or 0),
+        hardware.get('cpus') or 1,
+        hardware.get('arch') or 'unknown'))
+    print('Ranked by hardware fit. Larger models that still fit come first.')
+
+
+def print_models(models, hardware=None):
+    hardware = hardware or detect_hardware()
     if not models:
         print('No public offline models matched.')
         return
     for i, model in enumerate(models, 1):
         print('%2d. %s' % (i, model.get('id') or model.get('modelId')))
-        print('    downloads %s   likes %s   score %.2f' % (
-            model.get('downloads') or 0, model.get('likes') or 0, score_model(model)))
+        print('    %s   downloads %s   likes %s' % (
+            fit_label(model, hardware),
+            model.get('downloads') or 0, model.get('likes') or 0))
 
 
 def choose_index(prompt, count):
@@ -162,6 +244,8 @@ def show_and_download(model_id, dest_dir, max_bytes=None):
     print()
     print(model_id)
     print('downloads %s   likes %s' % (details.get('downloads') or 0, details.get('likes') or 0))
+    if max_bytes is None:
+        max_bytes = detect_hardware().get('budget_bytes') or None
     recommended = recommend_file(files, max_bytes)
     for i, item in enumerate(files, 1):
         mark = '  recommended' if recommended and item['name'] == recommended['name'] else ''
@@ -189,10 +273,12 @@ def interactive(dest_dir, max_bytes):
         print()
         print('Offline model finder')
         print('Public GGUF models from Hugging Face. No API key.')
-        models = rank_models(search_models(query, limit=15))
-        print_models(models)
+        hardware = detect_hardware()
+        print_hardware(hardware)
+        models = rank_models(search_models(query, limit=40), hardware)[:15]
+        print_models(models, hardware)
         print()
-        print('[number] open model   [s] search   [b] best overall   [q] quit')
+        print('[number] open model   [s] search   [b] best fit   [q] quit')
         choice = input('Choice: ').strip().lower()
         if choice in ('q', 'quit'):
             return 0
@@ -228,11 +314,13 @@ def main(argv=None):
             return interactive(args.dir, max_bytes)
         if args.command in ('best', 'search'):
             query = '' if args.command == 'best' else args.query
-            models = rank_models(search_models(query, limit=args.limit))
+            hardware = detect_hardware()
+            models = rank_models(search_models(query, limit=max(args.limit, 40)), hardware)[:args.limit]
             if args.json:
                 print(json.dumps(models, indent=2))
             else:
-                print_models(models)
+                print_hardware(hardware)
+                print_models(models, hardware)
             return 0
         if args.command == 'files':
             if not args.query:

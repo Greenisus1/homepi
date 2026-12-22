@@ -9,13 +9,21 @@ import offline_models as om
 
 
 class RankingTests(unittest.TestCase):
-    def test_popular_model_ranks_first(self):
+    def test_fitting_model_ranks_ahead_of_popular_giant(self):
+        hardware = {'budget_bytes': 6 * 1024 ** 3, 'ram_bytes': 8 * 1024 ** 3, 'cpus': 4, 'arch': 'aarch64'}
         models = [
-            {'id': 'small/quiet', 'downloads': 10, 'likes': 1},
-            {'id': 'big/popular', 'downloads': 500000, 'likes': 200},
+            {'id': 'org/Huge-70B-GGUF', 'downloads': 9000000, 'likes': 4000},
+            {'id': 'org/Small-8B-GGUF', 'downloads': 1000, 'likes': 10},
+            {'id': 'org/Tiny-1B-GGUF', 'downloads': 5000, 'likes': 20},
         ]
-        ranked = om.rank_models(models)
-        self.assertEqual(ranked[0]['id'], 'big/popular')
+        ranked = om.rank_models(models, hardware)
+        self.assertEqual([m['id'] for m in ranked], [
+            'org/Small-8B-GGUF',
+            'org/Tiny-1B-GGUF',
+            'org/Huge-70B-GGUF',
+        ])
+        self.assertIn('fits', om.fit_label(ranked[0], hardware))
+        self.assertIn('too big', om.fit_label(ranked[-1], hardware))
 
     def test_recommends_q4_under_limit(self):
         files = [
